@@ -1,13 +1,9 @@
 import {
-  Bookmark,
   Check,
   ChevronDown,
   ChevronRight,
   Copy,
-  FileText,
   Image as ImageIcon,
-  ListFilter,
-  NotebookText,
   PanelLeftClose,
   Video,
   Folder as FolderIcon,
@@ -48,7 +44,6 @@ import {
 } from "../lib/actions";
 import { api, kindLabel, type Folder, type ItemKind, type KindCounts, type View } from "../lib/api";
 import { inScope, rangeKinds } from "../lib/kinds";
-import { isMac } from "../lib/shortcuts";
 import { APPEARANCES, parseAppearance } from "../lib/appearance";
 import {
   activeConditions,
@@ -593,10 +588,7 @@ function SmartFolderList() {
 
 const KIND_ICON: Partial<Record<ItemKind, React.ReactNode>> = {
   image: <ImageIcon size={14} />,
-  file: <FileText size={14} />,
-  text: <NotebookText size={14} />,
   video: <Video size={14} />,
-  bookmark: <Bookmark size={14} />,
 };
 
 /**
@@ -608,12 +600,6 @@ function useInScope(): (total: number, byKind: KindCounts) => number {
   return (total, byKind) => inScope({ filter: { kinds } }, total, byKind);
 }
 
-/**
- * The range of kinds (docs/KINDS.md): what is looked at, at the top of the
- * sidebar apart from the places so that the two go together ("this folder's
- * images"). One line, a menu: nothing picked is every kind (no 「すべて」 here,
- * that word is the place's). Click picks one, ⌘-click adds or takes off one.
- */
 /**
  * 外観（システム／ライト／ダーク）。アプリ全体の設定なので、ショートカット一覧・ライブラリと並べて
  * サイドバーの下端に置く（docs/UI.md「色」）。3 つ並べて、いまどれかを見せる。
@@ -660,116 +646,63 @@ function SidebarHide({ className }: { className: string }) {
   );
 }
 
+/**
+ * 種類で絞る（docs/KINDS.md）：見出し「種類で絞る」と、丸い枠のチップ［画像］［動画］。
+ * 切り替え（セグメント）ではなく絞り込みに見せるため、選んだチップは ✓ と青い面にし、
+ * 見出しの右に「解除」を出す（場所はいつも空けておく）。件数はチップに入れない
+ * （数万件だと入らない）で、ツールチップに書く。重複の候補では無効表示で「画像」を選んだ見た目。
+ */
 function KindRange() {
   const kinds = useStore(useShallow(rangeKinds));
   const picked = useStore(useShallow((s) => s.filter.kinds));
-  // The similar view is of images whatever is picked: shown, greyed out.
   const similar = useStore((s) => s.view.kind === "similar");
   const counts = useStore(useShallow((s) => placeByKind(s)));
-  const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!open) return;
-    const away = (e: PointerEvent) => !ref.current?.contains(e.target as Node) && setOpen(false);
-    const esc = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
-    window.addEventListener("pointerdown", away);
-    window.addEventListener("keydown", esc);
-    return () => {
-      window.removeEventListener("pointerdown", away);
-      window.removeEventListener("keydown", esc);
-    };
-  }, [open]);
-  useEffect(() => {
-    if (similar) setOpen(false);
-  }, [similar]);
   if (!kinds.length) return null;
-
-  const on = picked.length > 0 && !similar;
-  const label = similar ? "画像だけ" : on ? picked.map(kindLabel).join("・") : "種類で絞る";
-  const icon = similar ? KIND_ICON.image : on && picked.length === 1 ? KIND_ICON[picked[0]] : <ListFilter size={14} />;
-  const add = isMac ? "⌘" : "Ctrl";
-  const pick = (k: ItemKind | null, e?: React.MouseEvent) => {
-    const adding = !!k && !!e && (e.metaKey || e.ctrlKey);
-    pickKind(k, adding);
-    if (!adding) setOpen(false);
-  };
+  const narrowed = picked.length > 0 && !similar;
 
   return (
-    <div ref={ref} className="relative mx-2 mb-2 shrink-0">
-      <button
-        disabled={similar}
-        aria-haspopup="menu"
-        aria-expanded={open}
-        title={similar ? "重複の候補は画像だけが対象です" : on ? `種類：${label}（${comboText("Alt+0")} で解除）` : "種類で絞る"}
-        onClick={() => setOpen((o) => !o)}
-        className={`flex h-7 w-full items-center gap-1.5 rounded-md px-2 text-[13px] ${
-          on
-            ? "bg-tonal text-on-tonal enabled:hover:brightness-110"
-            : open
-              ? "bg-press"
-              : "bg-ink/6 text-fg/85 enabled:hover:bg-hover enabled:hover:text-fg"
-        } disabled:off disabled:bg-transparent disabled:shadow-[inset_0_0_0_1px_var(--color-off-edge)]`}
-      >
-        <span className={`shrink-0 ${on ? "" : "text-dim"}`}>{icon}</span>
-        <span className="min-w-0 flex-1 truncate text-left">{label}</span>
-        <ChevronDown size={13} className={`shrink-0 ${on ? "" : "text-dim"}`} />
-      </button>
-      {open && (
-        <div
-          role="menu"
-          data-modal
-          className="absolute top-full right-0 left-0 z-40 mt-1 animate-slide-down rounded-lg border border-line bg-raised p-1 text-xs shadow-xl"
+    <div className="mx-2 mb-2 shrink-0">
+      <div className="mb-1 flex h-5 items-center pl-1 text-[11px] font-semibold text-dim">
+        種類で絞る
+        <button
+          title={`種類の条件を外す（${comboText("Alt+0")}）`}
+          onClick={() => pickKind(null)}
+          className={`ml-auto rounded px-1 font-normal text-accent hover:bg-hover ${narrowed ? "" : "invisible"}`}
         >
-          <KindOption on={!picked.length} onClick={() => pick(null)}>
-            種類で絞らない
-          </KindOption>
-          <div className="my-1 border-t border-line" />
-          {kinds.map((k) => (
-            <KindOption
+          解除
+        </button>
+      </div>
+      <div role="group" aria-label="種類で絞る" className="flex gap-1.5 text-[13px]">
+        {kinds.map((k, i) => {
+          const on = similar ? k === "image" : picked.includes(k);
+          const count = counts ? `${kindLabel(k)} ${counts[k] ?? 0} 件\n` : "";
+          return (
+            <button
               key={k}
-              on={picked.includes(k)}
-              icon={KIND_ICON[k]}
-              count={counts ? (counts[k] ?? 0) : undefined}
-              onClick={(e) => pick(k, e)}
+              disabled={similar}
+              aria-pressed={on}
+              title={
+                similar
+                  ? "重複の候補は画像だけが対象です"
+                  : count +
+                    (on
+                      ? `${kindLabel(k)}だけを表示中（もう一度押すか ${comboText("Alt+0")} で解除）`
+                      : `${kindLabel(k)}だけを表示（${comboText(`Alt+${i + 1}`)}）`)
+              }
+              onClick={() => pickKind(k)}
+              className={`flex h-7 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-full border px-2 disabled:off disabled:bg-transparent ${
+                on
+                  ? "border-tonal-edge bg-tonal font-medium text-on-tonal"
+                  : "border-frame text-fg/85 enabled:hover:bg-hover enabled:hover:text-fg"
+              }`}
             >
-              {kindLabel(k)}
-            </KindOption>
-          ))}
-          <div className="my-1 border-t border-line" />
-          <p className="px-2 py-1 text-dim">{add}＋クリックで重ねて選ぶ</p>
-        </div>
-      )}
+              <span className={`shrink-0 ${on || similar ? "" : "text-dim"}`}>{on ? <Check size={14} /> : KIND_ICON[k]}</span>
+              <span className="truncate">{kindLabel(k)}</span>
+            </button>
+          );
+        })}
+      </div>
     </div>
-  );
-}
-
-function KindOption({
-  on,
-  icon,
-  count,
-  onClick,
-  children,
-}: {
-  on: boolean;
-  icon?: React.ReactNode;
-  count?: number;
-  onClick: (e: React.MouseEvent) => void;
-  children: React.ReactNode;
-}) {
-  return (
-    <button
-      role="menuitemcheckbox"
-      aria-checked={on}
-      onClick={onClick}
-      className={`flex w-full items-center gap-2 rounded px-2 py-1.5 text-left hover:bg-ink/8 ${
-        on ? "text-fg" : count === 0 ? "text-dim/60" : "text-fg/85"
-      }`}
-    >
-      <span className="flex w-3.5 shrink-0 justify-center text-accent">{on && <Check size={13} strokeWidth={2.5} />}</span>
-      {icon && <span className="shrink-0 text-dim">{icon}</span>}
-      <span className="min-w-0 flex-1 truncate">{children}</span>
-      {count !== undefined && <span className="shrink-0 text-dim tabular-nums">{count}</span>}
-    </button>
   );
 }
 

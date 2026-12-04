@@ -1,7 +1,7 @@
 {
   "name": "stockroom",
   "private": true,
-  "version": "0.45.2",
+  "version": "0.47.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -22,7 +22,6 @@
     "@tauri-apps/plugin-process": "^2.4.0",
     "@tauri-apps/plugin-updater": "^2.13.1",
     "lucide-react": "^1.52.0",
-    "marked": "^18.1.1",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
     "zustand": "^5.0.15"

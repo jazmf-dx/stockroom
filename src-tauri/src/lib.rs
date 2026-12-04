@@ -1,10 +1,8 @@
 pub mod appdirs;
-pub mod bookmarks;
 pub mod changes;
 pub mod commands;
 pub mod db;
 pub mod export;
-pub mod files;
 pub mod formats;
 pub mod import;
 pub mod library;
@@ -20,9 +18,9 @@ pub mod search;
 pub mod share;
 pub mod sheet;
 pub mod similar;
-pub mod texts;
 pub mod transfer;
 pub mod videos;
+pub mod watch;
 pub mod webimport;
 
 use commands::*;
@@ -135,10 +133,15 @@ pub fn run() {
             start_web_import(app.handle());
             start_lock_refresh(app.handle());
             start_mcp(app.handle());
+            start_watch(app.handle());
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
             open_last_library,
+            list_watch_folders,
+            add_watch_folder,
+            update_watch_folder,
+            remove_watch_folder,
             create_library,
             open_library,
             get_app_settings,
@@ -173,12 +176,6 @@ pub fn run() {
             orient_items,
             system_proxy,
             open_release_page,
-            files::commands::file_preview,
-            files::commands::prepare_file_thumbs,
-            texts::commands::read_text,
-            texts::commands::save_text,
-            texts::commands::create_text,
-            bookmarks::commands::create_bookmark,
             copy_items,
             export::export_items,
             export::export_library,

@@ -1,14 +1,12 @@
 // The settings screen (⌘,), see docs/SETTINGS.md: the app's pages (一般,
 // サイドバー, ブラウザ拡張, Claude; settings.json and this PC), then the open
-// library's (概要, 種類, 親子の紐づけ, サイドバー, フォルダの共有; stored in its library.db). Changes are saved as
+// library's (概要, 種類, 親子の紐づけ, サイドバー, フォルダの共有; stored in its library.db; 受け取りフォルダ is kept
+// for the library in settings.json, as its paths are this PC's: docs/WATCH.md). Changes are saved as
 // they are made. The frame and rows are SettingsFrame's, the same in every
 // tool (desktop-platform UI §9).
 import {
   Bot,
-  FileText,
-  NotebookText,
   Video,
-  Bookmark,
   FolderInput,
   FolderOpen,
   Image as ImageIcon,
@@ -35,6 +33,7 @@ import { sidebarHidden, usedKinds, useStore, type SettingsTab } from "../store";
 import { WebImportSettings } from "./WebImportDialog";
 import { ClaudeSettings } from "./ClaudeSettings";
 import { ShareSettings } from "./ShareDialog";
+import { WatchSettings } from "./WatchSettings";
 import { RadioRows, Row, RowButton, Section, SettingsFrame, type SettingsGroup } from "./SettingsFrame";
 import { UpdateSection } from "./UpdateSection";
 
@@ -42,10 +41,7 @@ export const SETTINGS_KEY = isMac ? "⌘," : "Ctrl+,";
 
 const KIND_ICON: Record<ItemKind, React.ReactNode> = {
   image: <ImageIcon size={14} />,
-  file: <FileText size={14} />,
-  text: <NotebookText size={14} />,
   video: <Video size={14} />,
-  bookmark: <Bookmark size={14} />,
 };
 
 type Page = { id: SettingsTab; label: string; icon: React.ReactNode };
@@ -65,6 +61,7 @@ const LIBRARY_PAGES: Page[] = [
   { id: "libraryLinks", label: "親子の紐づけ", icon: <Link2 size={15} /> },
   { id: "librarySidebar", label: "サイドバー", icon: <PanelLeft size={15} /> },
   { id: "libraryShare", label: "フォルダの共有", icon: <Share2 size={15} /> },
+  { id: "libraryWatch", label: "受け取りフォルダ", icon: <FolderInput size={15} /> },
 ];
 
 /** Pages of this build: one with fewer features leaves some out (src/lib/limits.ts). */
@@ -115,6 +112,7 @@ function Dialog({ tab }: { tab: SettingsTab }) {
       {tab === "libraryLinks" && <LibraryLinksPage />}
       {tab === "librarySidebar" && <LibrarySidebarPage />}
       {tab === "libraryShare" && <ShareSettings />}
+      {tab === "libraryWatch" && <WatchSettings />}
     </SettingsFrame>
   );
 }
